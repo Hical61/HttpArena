@@ -15,9 +15,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Clone Hical（包含 HttpArena benchmark 文件在 docker/HttpArena/ 下）
-# HICAL_REF pin 到固定 commit，确保构建可复现；更新跑分时改此值
+# HICAL_REF pin 到固定 commit，确保构建可复现；更新跑分时改此值。
+# 2ac761b 起支持百万级长连接的连接上限和 TLS 1.3 锁定，跑 connections-1m* 档必须用它或更新的提交。
 ARG HICAL_REPO=https://github.com/Hical61/Hical.git
-ARG HICAL_REF=5ba57c95575401bf36499094fcf42eb900707939
+ARG HICAL_REF=2ac761b40de3cc1fa5f39aebdab292af941b2840
 
 WORKDIR /src
 RUN git init . && \
@@ -46,6 +47,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /src/build/httparena_server /server
+
+# runner 只给 async-db/fortunes 传 DATABASE_*，没有通用环境变量通道，
+# 长连接档要的参数只能在这里固化。上限给足对其余档位无影响；
+# TLS 锁 1.3 对其它 TLS 档也无害（客户端本来就支持 1.3）。
+ENV HICAL_MAX_CONNECTIONS=1200000
+ENV HICAL_TLS_MIN_13=1
 
 EXPOSE 8080
 
